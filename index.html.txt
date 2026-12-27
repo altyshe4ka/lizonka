@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Для тебя ❤️</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: radial-gradient(circle at center, #2b0711 0%, #110206 55%, #030001 100%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .title {
+    position: absolute;
+    top: 7%;
+    width: 100%;
+    text-align: center;
+    color: #ffd6e4;
+    font-size: 26px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    text-shadow: 0 0 15px rgba(255, 30, 86, 0.9), 0 0 30px rgba(255, 30, 86, 0.5);
+    opacity: 0;
+    transition: opacity 1.5s ease;
+    pointer-events: none;
+    z-index: 10;
+  }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+  <div class="title" id="title">Для тебя ❤️</div>
+  <canvas id="scene"></canvas>
+<script>
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  const titleEl = document.getElementById('title');
+  const phrase = "длятебя";
+  let width, height, scale, dpr;
+  let petals = [];
+  let rosePoints = [];
+  function build3DRose() {
+    rosePoints = [];
+    const rings = 54;
+    let charIdx = 0;
+    for (let i = 0; i <= rings; i++) {
+      const u = i / rings;
+      const count = Math.max(10, Math.floor(u * 145));
+      for (let j = 0; j < count; j++) {
+        const v = (j / count) * Math.PI * 2;
+        const spiral = u * 10.5 + Math.sin(v * 3 + u * 4.5) * 0.6 + Math.cos(v * 5 - u * 2.2) * 0.25;
+        const petalPhase = spiral - Math.floor(spiral);
+        const cupProfile = Math.sin(u * Math.PI * 0.78);
+        const petalCurl = Math.sin(petalPhase * Math.PI) * 0.11 * Math.pow(u, 0.6);
+        const r3d = cupProfile * (0.88 + petalCurl + 0.045 * Math.sin(v * 5 + u * 2));
+        const baseHeight = Math.cos(u * Math.PI * 0.85) * 0.95;
+        const petalLift = Math.pow(petalPhase, 1.4) * 0.16 * (0.25 + u);
+        const z3d = baseHeight + petalLift;
+        const x3d = r3d * Math.cos(v);
+        const y3d = r3d * Math.sin(v);
+        const char = phrase[charIdx % phrase.length];
+        charIdx++;
+        const scatterAngle = v + (Math.random() - 0.5) * 0.8;
+        const scatterSpeed = 0.6 + Math.random() * 1.4;
+        rosePoints.push({
+          x: x3d, y: y3d, z: z3d, u: u, v: v,
+          petalPhase: petalPhase, char: char, isStem: false,
+          vx: Math.cos(scatterAngle) * scatterSpeed * (0.4 + u),
+          vy: Math.sin(scatterAngle) * scatterSpeed * (0.4 + u),
+          vz: (Math.random() - 0.35) * 1.2
+        });
+      }
+    }
+    const stemRings = 16;
+    for (let s = 0; s < stemRings; s++) {
+      const su = s / stemRings;
+      const stemZ = -0.75 - su * 0.65;
+      const stemR = 0.055 * (1 - su * 0.2);
+      const pts = 10;
+      for (let k = 0; k < pts; k++) {
+        const sv = (k / pts) * Math.PI * 2;
+        rosePoints.push({
+          x: stemR * Math.cos(sv), y: stemR * Math.sin(sv), z: stemZ,
+          u: 1.0, v: sv, petalPhase: 0.7,
+          char: phrase[charIdx++ % phrase.length], isStem: true,
+          vx: Math.cos(sv) * (0.5 + Math.random()),
+          vy: Math.sin(sv) * (0.5 + Math.random()),
+          vz: -Math.random() * 0.8
+        });
+      }
+    }
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    canvas.style.width = width + 'px';
+    canvas.style.height = height + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    scale = Math.min(width, height) * 0.34;
+  }
+  function initPetals() {
+    petals = [];
+    for (let i = 0; i < 26; i++) {
+      petals.push(createPetal(true));
+    }
+  }
+  function createPetal(randomY = false) {
+    const depth = Math.random();
+    return {
+      x: Math.random() * width,
+      y: randomY ? Math.random() * height : -30 - Math.random() * 100,
+      size: 6 + depth * 13,
+      speedY: 0.4 + depth * 1.0,
+      swayAmp: 15 + Math.random() * 25,
+      swayFreq: 0.01 + Math.random() * 0.015,
+      phase: Math.random() * Math.PI * 2,
+      angle: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 0.025,
+      depth: depth,
+      opacity: 0.15 + (1 - Math.abs(depth - 0.5)) * 0.45
+    };
+  }
+  window.addEventListener('resize', () => { resize(); initPetals(); });
+  build3DRose();
+  resize();
+  initPetals();
+  let startTime = null;
+  let rotZ = 0;
+  function easeInOut(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+  function drawFloatingPetals(isForeground, globalAlpha) {
+    if (globalAlpha <= 0.01) return;
+    for (let p of petals) {
+      if ((p.depth > 0.65) !== isForeground) continue;
+      p.y += p.speedY;
+      p.angle += p.spin;
+      const currentX = p.x + Math.sin(p.y * p.swayFreq + p.phase) * p.swayAmp;
+      if (p.y > height + 40) Object.assign(p, createPetal(false));
+      ctx.save();
+      ctx.translate(currentX, p.y);
+      ctx.rotate(p.angle);
+      const alpha = p.opacity * globalAlpha;
+      const grad = ctx.createRadialGradient(0, 0, p.size * 0.1, 0, 0, p.size);
+      grad.addColorStop(0, `rgba(255, 110, 145, ${alpha})`);
+      grad.addColorStop(0.5, `rgba(190, 25, 65, ${alpha * 0.75})`);
+      grad.addColorStop(1, 'rgba(120, 10, 35, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.size, p.size * 0.65, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  function draw3DRose(elapsed) {
+    const bloomProgress = Math.min(1, elapsed / 2.2);
+    if (elapsed > 1.0 && elapsed < 11.2) {
+      titleEl.style.opacity = '1';
+    } else if (elapsed >= 11.2) {
+      titleEl.style.opacity = '0';
+    }
+    let sideTurn = 0;
+    if (elapsed > 5.5) {
+      sideTurn = easeInOut(Math.min(1, (elapsed - 5.5) / 2.5));
+    }
+    let disperse = 0;
+    if (elapsed > 11.5) {
+      disperse = Math.min(1, (elapsed - 11.5) / 4.0);
+    }
+    if (disperse >= 1) return;
+    rotZ += 0.011;
+    const tiltX = 0.35 + sideTurn * 1.03 + Math.sin(elapsed * 0.8) * 0.04;
+    const tiltY = Math.cos(elapsed * 0.6) * 0.05;
+    const cosZ = Math.cos(rotZ), sinZ = Math.sin(rotZ);
+    const cosX = Math.cos(tiltX), sinX = Math.sin(tiltX);
+    const cosY = Math.cos(tiltY), sinY = Math.sin(tiltY);
+    const cx = width / 2;
+    const cy = height / 2 + scale * (0.08 - sideTurn * 0.08);
+    const fov = 2.7;
+    const projected = [];
+    const disperseEase = disperse * disperse;
+    for (let i = 0; i < rosePoints.length; i++) {
+      const pt = rosePoints[i];
+      if (!pt.isStem && pt.u > bloomProgress) continue;
+      if (pt.isStem && bloomProgress < 0.5) continue;
+      const bloom = pt.isStem
+        ? Math.min(1, (bloomProgress - 0.5) * 2)
+        : Math.min(1, (bloomProgress - pt.u) * 3.5 + 0.35);
+      const localDisperse = Math.max(0, disperseEase * (1.35 - pt.u * 0.5));
+      let px = pt.x * bloom + pt.vx * localDisperse * 1.8;
+      let py = pt.y * bloom + pt.vy * localDisperse * 1.8;
+      let pz = pt.z * bloom + pt.vz * localDisperse * 1.5 + localDisperse * 0.4;
+      const x1 = px * cosZ - py * sinZ;
+      const y1 = px * sinZ + py * cosZ;
+      const z1 = pz;
+      const y2 = y1 * cosX - z1 * sinX;
+      const z2 = y1 * sinX + z1 * cosX;
+      const x3 = x1 * cosY + z2 * sinY;
+      const z3 = -x1 * sinY + z2 * cosY;
+      const perspective = fov / (fov - z3);
+      if (perspective <= 0) continue;
+      const screenX = cx + x3 * scale * perspective;
+      const screenY = cy + y2 * scale * perspective;
+      projected.push({
+        sx: screenX, sy: screenY, z: z3, persp: perspective,
+        u: pt.u, petalPhase: pt.petalPhase, char: pt.char,
+        isStem: pt.isStem, fade: Math.max(0, 1 - localDisperse * 1.15)
+      });
+    }
+    projected.sort((a, b) => a.z - b.z);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const baseFont = Math.max(5.5, scale / 38);
+    for (let i = 0; i < projected.length; i++) {
+      const p = projected[i];
+      if (p.fade <= 0.02) continue;
+      const fontSize = baseFont * p.persp;
+      ctx.font = `bold ${fontSize.toFixed(1)}px monospace`;
+      if (p.isStem) {
+        const stemLight = Math.max(0.2, (p.z + 1) / 2);
+        ctx.fillStyle = `rgba(${Math.floor(20 * stemLight)}, ${Math.floor(110 + 80 * stemLight)}, ${Math.floor(45 * stemLight)}, ${0.85 * p.fade})`;
+        ctx.shadowBlur = 0;
+      } else if (p.u < 0.06) {
+        const core = 1 - p.u / 0.06;
+        ctx.fillStyle = `rgba(255, ${Math.floor(195 + 60 * core)}, ${Math.floor(40 + 110 * core)}, ${(0.85 + 0.15 * core) * p.fade})`;
+        ctx.shadowColor = '#ffaa00';
+        ctx.shadowBlur = 8 * p.fade;
+      } else {
+        const depthLight = Math.max(0.18, (p.z + 1.0) / 1.9);
+        const petalLight = Math.pow(p.petalPhase, 1.5);
+        let shade = petalLight * (0.4 + 0.8 * depthLight);
+        if (shade < 0.08 && p.u > 0.08 && disperse === 0) continue;
+        const highlight = Math.pow(shade, 2.7);
+        const red = Math.min(255, Math.floor(85 + shade * 170));
+        const green = Math.min(255, Math.floor(highlight * 145));
+        const blue = Math.min(255, Math.floor(highlight * 160));
+        const alpha = Math.min(1, (0.28 + shade * 0.92)) * p.fade;
+        ctx.fillStyle = `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+        ctx.shadowBlur = 0;
+      }
+      ctx.fillText(p.char, p.sx, p.sy);
+    }
+  }
+  function render(timestamp) {
+    if (!startTime) startTime = timestamp;
+    const elapsed = (timestamp - startTime) / 1000;
+    ctx.clearRect(0, 0, width, height);
+    const bgAlpha = elapsed > 12.5 ? Math.max(0, 1 - (elapsed - 12.5) / 3.0) : 1;
+    drawFloatingPetals(false, bgAlpha);
+    draw3DRose(elapsed);
+    drawFloatingPetals(true, bgAlpha);
+    requestAnimationFrame(render);
+  }
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
